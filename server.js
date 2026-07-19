@@ -7,11 +7,32 @@ import { initializeRedis } from "./src/config/redis.js";
 import { initializeWebSocket } from "./src/services/websocket.js";
 import { getAnalysisQueue } from "./src/queues/analysis.queue.js";
 
+const getAvailablePort = (preferredPort) => new Promise((resolve, reject) => {
+  const server = http.createServer();
+  server.once("error", (error) => {
+    if (error.code === "EADDRINUSE") {
+      resolve(getAvailablePort(preferredPort + 1));
+    } else {
+      reject(error);
+    }
+  });
+  server.once("listening", () => {
+    const { port } = server.address();
+    server.close(() => resolve(port));
+  });
+  server.listen(preferredPort);
+});
+
 const start = async () => {
-  await connectDB();
+  const dbReady = await connectDB();
   await initializeRedis();
 
-  const PORT = process.env.PORT || 5000;
+  if (!dbReady) {
+    console.warn("⚠️ Continuing without MongoDB. API routes that require persistence will be unavailable until a database is configured.");
+  }
+
+  const preferredPort = Number(process.env.PORT || 5000);
+  const PORT = await getAvailablePort(preferredPort);
 
   // 🔥 Create HTTP server manually so WebSocket can share it
   const server = http.createServer(app);

@@ -95,41 +95,29 @@ export const initializeWebSocket = (server) => {
                   status: "active",
                 }));
               }
+
+              if (state === "completed") {
+                ws.send(JSON.stringify({
+                  type: "completed",
+                  jobId,
+                  progress: 100,
+                  status: "completed",
+                  result: job.returnvalue || null,
+                }));
+              }
+
+              if (state === "failed") {
+                ws.send(JSON.stringify({
+                  type: "failed",
+                  jobId,
+                  status: "failed",
+                  reason: job.failedReason || 'Job failed',
+                }));
+              }
             }
           } catch (err) {
             console.error("Error getting job progress:", err.message);
           }
-
-          // Send progress updates
-          setTimeout(() => {
-            if (ws.readyState === ws.OPEN) {
-              ws.send(JSON.stringify({ type: "progress", jobId, progress: 10 }));
-            }
-          }, 1000);
-
-          setTimeout(() => {
-            if (ws.readyState === ws.OPEN) {
-              ws.send(JSON.stringify({ type: "progress", jobId, progress: 30 }));
-            }
-          }, 2000);
-
-          setTimeout(() => {
-            if (ws.readyState === ws.OPEN) {
-              ws.send(JSON.stringify({ type: "progress", jobId, progress: 60 }));
-            }
-          }, 3000);
-
-          setTimeout(() => {
-            if (ws.readyState === ws.OPEN) {
-              ws.send(JSON.stringify({ type: "progress", jobId, progress: 80 }));
-            }
-          }, 4000);
-
-          setTimeout(() => {
-            if (ws.readyState === ws.OPEN) {
-              ws.send(JSON.stringify({ type: "completed", jobId, progress: 100 }));
-            }
-          }, 5000);
 
           return;
         }

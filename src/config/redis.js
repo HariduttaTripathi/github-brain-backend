@@ -48,7 +48,13 @@ export const initializeRedis = async () => {
     redisAvailable = true;
     return true;
   } catch (error) {
-    await client.disconnect().catch(() => {});
+    redisConnection = null;
+    redisAvailable = false;
+    try {
+      await client.disconnect();
+    } catch {
+      // ignore disconnect cleanup errors
+    }
     return false;
   }
 };

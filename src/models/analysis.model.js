@@ -10,17 +10,56 @@ const analysisSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  repositoryName: {
+    type: String,
+    default: null,
+  },
+  repositoryUrl: {
+    type: String,
+    default: null,
+  },
   repoCount: {
     type: Number,
     default: 0,
   },
-  skills: [String],
+  technologies: {
+    type: [String],
+    default: [],
+  },
+  languages: {
+    type: mongoose.Schema.Types.Mixed,
+    default: {},
+  },
+  complexity: {
+    type: Number,
+    default: 0,
+  },
+  status: {
+    type: String,
+    enum: ['pending', 'processing', 'completed', 'failed'],
+    default: 'pending',
+  },
+  skills: [
+    {
+      name: String,
+      score: Number,
+      category: String,
+      technologies: [String],
+    },
+  ],
   graph: {
-    nodes: [String],
+    nodes: [
+      {
+        id: String,
+        name: String,
+        score: Number,
+        category: String,
+      },
+    ],
     edges: [
       {
-        from: String,
-        to: String,
+        source: String,
+        target: String,
         weight: Number,
         type: String,
       },
@@ -57,6 +96,10 @@ const analysisSchema = new mongoose.Schema({
   lastAnalyzed: {
     type: Date,
     default: Date.now,
+  },
+  error: {
+    type: String,
+    default: null,
   },
 });
 

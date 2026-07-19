@@ -1,11 +1,30 @@
 export const buildSkillGraph = (skills, skillScores = {}) => {
-  const nodes = new Set();
+  const normalizedSkills = (Array.isArray(skills) ? skills : []).map((skill) => {
+    if (typeof skill === 'string') {
+      return {
+        name: skill,
+        score: skillScores[skill] ?? 0,
+        category: 'other',
+      };
+    }
+
+    return {
+      name: skill?.name || skill?.id || 'unknown',
+      score: skill?.score ?? skillScores[skill?.name] ?? 0,
+      category: skill?.category || 'other',
+    };
+  });
+
+  const nodes = normalizedSkills.map((skill) => ({
+    id: skill.name,
+    name: skill.name,
+    score: skill.score,
+    category: skill.category,
+  }));
+
   const edges = [];
+  const skillNames = new Set(normalizedSkills.map((skill) => skill.name));
 
-  // Add all skills as nodes
-  skills.forEach((skill) => nodes.add(skill));
-
-  // Define relationships with base weights and semantic types
   const relations = [
     ["JavaScript", "Node.js",     0.9,  "runtime_for"],
     ["Node.js",    "Backend",     0.8,  "enables"],
@@ -17,21 +36,20 @@ export const buildSkillGraph = (skills, skillScores = {}) => {
   ];
 
   relations.forEach(([from, to, baseWeight, type]) => {
-    if (skills.includes(from)) {
-      nodes.add(to);
-
-      // Refine weight using skillScore if available
-      const score = skillScores[from];
+    if (skillNames.has(from)) {
+      const score = skillScores[from] || 0;
       const weight = score
         ? parseFloat(((score / 100) * 0.5 + baseWeight * 0.5).toFixed(2))
         : baseWeight;
 
-      edges.push({ from, to, weight, type });
+      edges.push({ source: from, target: to, from, to, weight, type });
     }
   });
 
   return {
-    nodes: Array.from(nodes),
+    nodes,
     edges,
+    links: edges,
+    nodeDetails: normalizedSkills,
   };
 };

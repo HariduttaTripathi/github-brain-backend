@@ -18,9 +18,10 @@ const app = express();
 
 // 🔹 Middlewares
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: process.env.ALLOWED_ORIGIN || true,
   credentials: true
 }));
+app.options(/(.*)/, cors());
 app.use(express.json());
 app.use(session({
   secret: process.env.SESSION_SECRET || 'your-session-secret',
@@ -67,6 +68,10 @@ app.get("/health", (req, res) => {
 
 // 🔴 Global Error Handler
 app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'Invalid JSON' });
+  }
+
   console.error("❌ Global Error:", err.message);
   res.status(500).json({
     error: err.message || "Internal Server Error",

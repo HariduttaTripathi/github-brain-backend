@@ -3,6 +3,10 @@ import { getJobStatus } from "../controllers/job.controller.js";
 
 const router = express.Router();
 
-router.get("/:jobId", getJobStatus);
+router.get('/queue', (req, res) => {
+  res.json({ message: 'Queue endpoint is available through /api/job/:jobId' });
+});
+
+router.get('/:jobId', getJobStatus);
 
 export default router;

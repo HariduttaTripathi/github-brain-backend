@@ -7,7 +7,13 @@ import mongoose from "mongoose";
 
 import Analysis from "../models/analysis.model.js";
 import { getUserProfile, getUserRepos } from "../services/github.service.js";
-import { extractSkills, calculateSkillScores } from "../services/skill.service.js"; // 🔥 import calculateSkillScores
+import {
+  extractSkills,
+  calculateSkillScores,
+  extractTechnologies,
+  extractLanguages,
+  calculateComplexity,
+} from "../services/skill.service.js";
 import { buildSkillGraph } from "../services/graph.service.js";
 import { generateRecommendations } from "../services/recommendation.service.js";
 import { getAIInsights } from "../services/ai.service.js";
@@ -31,9 +37,10 @@ if (!redisReady || !redisConnection) {
   worker = new Worker(
     "analysis-queue",
     async (job) => {
-      const { username } = job.data;
+      const { username, userId } = job.data;
 
       if (!username) throw new Error("Username is required");
+      if (!userId) throw new Error("User ID is required");
 
       const normalizedUsername = username.toLowerCase();
 
@@ -51,22 +58,20 @@ if (!redisReady || !redisConnection) {
         await job.updateProgress(30);
 
         // 🔹 2. Process Data
-        const skills = extractSkills(repos);
-
-        // 🔥 Calculate hybrid skill scores before passing to AI
         const skillScores = calculateSkillScores(repos);
-
-        // 🔥 Pass skillScores to graph so edges get weights
+        const skills = extractSkills(repos);
         const graph = buildSkillGraph(skills, skillScores);
-
-        const recommendations = generateRecommendations(skills);
+        const recommendations = generateRecommendations(skills.map((skill) => skill.name), skillScores);
+        const technologies = extractTechnologies(repos);
+        const languages = extractLanguages(repos);
+        const complexity = calculateComplexity(repos, skillScores);
 
         await job.updateProgress(60);
 
         // 🔥 3. AI Insights — pass repoCount + skillScores for smarter analysis
         let aiInsights = null;
         try {
-          aiInsights = await getAIInsights(skills, repos.length, skillScores);
+          aiInsights = await getAIInsights(skills.map((skill) => skill.name), repos.length, skillScores);
         } catch (aiError) {
           console.warn("⚠️ AI failed:", aiError.message);
           aiInsights = null;
@@ -74,16 +79,23 @@ if (!redisReady || !redisConnection) {
 
         await job.updateProgress(80);
 
-        // 🔹 4. Save to MongoDB
         const result = await Analysis.findOneAndUpdate(
-          { username: normalizedUsername },
+          { username: normalizedUsername, userId },
           {
             username: normalizedUsername,
+            userId,
+            repositoryName: profile.name || normalizedUsername,
+            repositoryUrl: profile.html_url,
             repoCount: repos.length,
+            technologies,
+            languages,
+            complexity,
+            status: 'completed',
             skills,
             graph,
             recommendations,
             aiInsights,
+            error: null,
             lastAnalyzed: new Date(),
           },
           { upsert: true, new: true }
