@@ -2,6 +2,11 @@ import express from "express";
 import { analyzeUser, getAnalysisById } from "../controllers/analysis.controller.js";
 import { authenticateToken } from "../middlewares/auth.middleware.js";
 import Analysis from "../models/analysis.model.js";
+import {
+  buildDeveloperComparison,
+  buildPersonalizedLearningRoadmap,
+  buildCareerPathSuggestions,
+} from "../services/insightExtensions.service.js";
 
 const router = express.Router();
 
@@ -27,6 +32,61 @@ router.get("/", authenticateToken, async (req, res) => {
         repoCount: analysis.repoCount,
         lastAnalyzed: analysis.lastAnalyzed,
       })),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get("/compare/:leftUsername/:rightUsername", authenticateToken, async (req, res) => {
+  try {
+    const { leftUsername, rightUsername } = req.params;
+    const [leftAnalysis, rightAnalysis] = await Promise.all([
+      Analysis.findOne({ userId: req.user._id, username: leftUsername.toLowerCase() }),
+      Analysis.findOne({ userId: req.user._id, username: rightUsername.toLowerCase() }),
+    ]);
+
+    if (!leftAnalysis || !rightAnalysis) {
+      return res.status(404).json({ error: "Both developers must have completed analyses" });
+    }
+
+    res.json({
+      status: "success",
+      data: buildDeveloperComparison(leftAnalysis, rightAnalysis),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get("/roadmap/:username", authenticateToken, async (req, res) => {
+  try {
+    const analysis = await Analysis.findOne({ userId: req.user._id, username: req.params.username.toLowerCase() });
+
+    if (!analysis) {
+      return res.status(404).json({ error: "Analysis not found" });
+    }
+
+    res.json({
+      status: "success",
+      data: buildPersonalizedLearningRoadmap(analysis),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get("/career-path/:username", authenticateToken, async (req, res) => {
+  try {
+    const analysis = await Analysis.findOne({ userId: req.user._id, username: req.params.username.toLowerCase() });
+
+    if (!analysis) {
+      return res.status(404).json({ error: "Analysis not found" });
+    }
+
+    res.json({
+      status: "success",
+      data: buildCareerPathSuggestions(analysis),
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
